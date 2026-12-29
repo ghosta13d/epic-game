@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>epic game</title>
+<style>
+:root{--bg:#171a2b;--card:#232842;--text:#f2f3fa;--muted:#a9aecb;--accent:#ffc53d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;line-height:1.6}
+.wrap{max-width:1050px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+input,select,button,textarea{font:inherit;border:0;border-radius:8px;padding:9px 12px}
+input,select,textarea{background:var(--card);color:var(--text)}
+button{background:var(--card);color:var(--text);cursor:pointer}
+button.on,.main{background:var(--accent);color:#1c1600;font-weight:bold}
+:focus-visible{outline:2px solid var(--accent)}
+#search{flex:1;max-width:360px}
+.hero{margin:20px 0;padding:32px;border-radius:16px;background:linear-gradient(120deg,#4b3bd1,#0f8f8a)}
+.hero h2{font-size:2rem}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.game{background:var(--card);border-radius:12px;overflow:hidden}
+.pic{display:flex;align-items:center;justify-content:center;aspect-ratio:16/10;font-size:3rem;cursor:pointer}
+.pic img{width:100%;height:100%;object-fit:cover}
+.info{padding:10px}
+.info h3{font-size:1rem}
+.info small{color:var(--muted)}
+dialog{margin:auto;width:min(460px,92vw);background:var(--bg);color:var(--text);border:1px solid var(--card);border-radius:14px;padding:18px}
+dialog::backdrop{background:#000a}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.row a{text-decoration:none;padding:9px 14px;border-radius:8px}
+.stars button{font-size:1.4rem;padding:2px 8px;color:var(--accent)}
+textarea{width:100%}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}.hero{padding:20px}.hero h2{font-size:1.4rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>متجر ألعاب مجانية</h1>
+    <input id="search" type="search" placeholder="دوّر على لعبة..." aria-label="بحث">
+  </header>
+
+  <section class="hero">
+    <h2>العب ببلاش</h2>
+    <p>ألعاب للأندرويد والآيفون والكمبيوتر، ودوسة واحدة توديك للتحميل الرسمي.</p>
+  </section>
+
+  <nav class="tabs" id="tabs"></nav>
+  <main class="grid" id="grid"></main>
+  <p id="empty" hidden>مفيش لعبة بالاسم ده. جرّب اسم تاني.</p>
+</div>
+
+<dialog id="box">
+  <h2 id="name"></h2>
+  <p id="desc"></p>
+  <div class="row" id="links"></div>
+  <p>تقييمك:</p>
+  <div class="stars" id="stars"></div>
+  <textarea id="comment" rows="2" placeholder="اكتب تعليقك"></textarea>
+  <div class="row">
+    <button class="main" id="send">انشر التعليق</button>
+    <button id="close">اقفل</button>
+  </div>
+  <ul id="comments"></ul>
+</dialog>
+
+<script>
+// ===== ضيف ألعابك هنا =====
+// image: اسم ملف صورة جنب index.html، أو سيبها فاضية
+const games = [
+  {name:"Roblox", type:"مغامرات", icon:"🧱", color:"#b23a48", image:"",
+   links:{android:"https://www.roblox.com/download", ios:"https://www.roblox.com/download", pc:"https://www.roblox.com/download"}},
+  {name:"Genshin Impact", type:"مغامرات", icon:"🗡️", color:"#3d6fb6", image:"",
+   links:{android:"https://genshin.hoyoverse.com", ios:"https://genshin.hoyoverse.com", pc:"https://genshin.hoyoverse.com"}},
+  {name:"PUBG Mobile", type:"أكشن", icon:"🪂", color:"#8a6d1f", image:"",
+   links:{android:"https://www.pubgmobile.com", ios:"https://www.pubgmobile.com"}},
+  {name:"Rocket League", type:"رياضة", icon:"🚗", color:"#2456c7", image:"",
+   links:{pc:"https://www.rocketleague.com"}},
+  {name:"Valorant", type:"أكشن", icon:"🎯", color:"#a12f3c", image:"",
+   links:{pc:"https://playvalorant.com"}},
+  {name:"Brawl Stars", type:"أكشن", icon:"⭐", color:"#7a3fb0", image:"",
+   links:{android:"https://supercell.com/en/games/brawlstars/", ios:"https://supercell.com/en/games/brawlstars/"}},
+  {name:"Warframe", type:"أكشن", icon:"🤖", color:"#1f6f78", image:"",
+   links:{pc:"https://www.warframe.com", ios:"https://www.warframe.com"}},
+  {name:"SuperTuxKart", type:"سباقات", icon:"🏁", color:"#2f7d4a", image:"",
+   links:{pc:"https://supertuxkart.net", android:"https://supertuxkart.net", ios:"https://supertuxkart.net"}},
+  {name:"لعبة صاحبي", type:"جديد", icon:"🎮", color:"#c2571a", image:"",
+   links:{}} // حط رابط الملف هنا، مثلا: pc:"friend-game.zip"
+];
+
+const systems = {all:"الكل", android:"أندرويد", ios:"آيفون", pc:"كمبيوتر", fav:"المفضلة"};
+const $ = id => document.getElementById(id);
+let tab = "all", current;
+
+function load(k){ try { return JSON.parse(localStorage.getItem(k)) || {}; } catch(e) { return {}; } }
+const data = load("store");
+function save(){ try { localStorage.setItem("store", JSON.stringify(data)); } catch(e) {} }
+function info(n){ return data[n] || (data[n] = {stars:0, fav:false, comments:[]}); }
+
+function add(parent, tag, text){
+  const el = document.createElement(tag);
+  el.textContent = text || "";
+  parent.appendChild(el);
+  return el;
+}
+
+function draw(){
+  const q = $("search").value.trim().toLowerCase();
+  const list = games.filter(g =>
+    g.name.toLowerCase().includes(q) &&
+    (tab === "all" || (tab === "fav" ? info(g.name).fav : g.links[tab])));
+  $("grid").textContent = "";
+  $("empty").hidden = list.length > 0;
+  list.forEach(g => {
+    const card = add($("grid"), "article");
+    card.className = "game";
+    const pic = add(card, "button", g.image ? "" : g.icon);
+    pic.className = "pic";
+    pic.style.cssText = "width:100%;border-radius:0;background:" + g.color;
+    pic.setAttribute("aria-label", "افتح " + g.name);
+    if (g.image) { const img = add(pic, "img"); img.src = g.image; img.alt = g.name; }
+    pic.onclick = () => open(g);
+    const box = add(card, "div");
+    box.className = "info";
+    add(box, "h3", g.name);
+    const s = info(g.name);
+    add(box, "small", g.type + (s.stars ? " | " + "★".repeat(s.stars) : ""));
+    add(box, "br");
+    const fav = add(box, "button", s.fav ? "❤️ في المفضلة" : "🤍 للمفضلة");
+    fav.onclick = () => { s.fav = !s.fav; save(); draw(); };
+  });
+}
+
+function details(){
+  const s = info(current.name);
+  $("stars").textContent = "";
+  for (let i = 1; i <= 5; i++) {
+    const b = add($("stars"), "button", i <= s.stars ? "★" : "☆");
+    b.setAttribute("aria-label", i + " نجوم");
+    b.onclick = () => { s.stars = i; save(); details(); draw(); };
+  }
+  $("comments").textContent = "";
+  s.comments.forEach(c => add($("comments"), "li", c));
+}
+
+function open(g){
+  current = g;
+  $("name").textContent = g.name;
+  $("desc").textContent = "النوع: " + g.type;
+  $("links").textContent = "";
+  Object.entries(g.links).forEach(([sys, url]) => {
+    const a = add($("links"), "a", "حمّل على " + systems[sys]);
+    a.href = url; a.target = "_blank"; a.rel = "noopener"; a.className = "main";
+  });
+  if (!Object.keys(g.links).length) add($("links"), "span", "التحميل قريب");
+  details();
+  $("box").showModal();
+}
+
+Object.entries(systems).forEach(([key, label]) => {
+  const b = add($("tabs"), "button", label);
+  if (key === tab) b.className = "on";
+  b.onclick = () => {
+    tab = key;
+    [...$("tabs").children].forEach(x => x.className = x === b ? "on" : "");
+    draw();
+  };
+});
+
+$("search").oninput = draw;
+$("close").onclick = () => $("box").close();
+$("send").onclick = () => {
+  const t = $("comment").value.trim();
+  if (!t) return;
+  info(current.name).comments.push(t);
+  $("comment").value = "";
+  save(); details();
+};
+draw();
+</script>
+<script>
+  (function () {
+    const input = document.querySelector("#search") || document.querySelector("input");
+    const box = document.createElement("div");
+    box.style.cssText = "display:none; margin-top:12px";
+    input.insertAdjacentElement("afterend", box);
+
+    const stores = {
+      "Android": "https://play.google.com/store/search?c=apps&q=",
+      "PC": "https://store.epicgames.com/browse?q=",
+      "iOS": "https://apps.apple.com/us/search?term="
+    };
+
+    for (const name in stores) {
+      const link = document.createElement("a");
+      link.textContent = name;
+      link.target = "_blank";
+      link.style.cssText = "display:inline-block; margin:4px; padding:10px 22px; background:#0067d6; color:#fff; border-radius:6px; text-decoration:none";
+      box.appendChild(link);
+    }
+
+    input.addEventListener("input", function () {
+      const text = input.value.trim();
+      box.style.display = text ? "block" : "none";
+      box.querySelectorAll("a").forEach(function (link) {
+        link.href = stores[link.textContent] + encodeURIComponent(text);
+      });
+    });
+  })();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
